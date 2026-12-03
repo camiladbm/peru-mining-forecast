@@ -36,7 +36,10 @@ GEO = ["dist_river_km", "dist_river_10cms_km", "dist_river_100cms_km", "in_prote
 INTER = ["near_mining_x_river", "near_mining_x_gold"]
 GOLD = ["in_gold_belt", "dist_gold_occurrence_km", "gold_occ_within_20km", "share_alluvial",
         "share_madre_de_dios_fm", "share_quaternary"]
-V3 = HISTORY + DYNAMICS + RIVER_NET + GEO + INTER
+# Full feature sets drop mined_within_10km: it equals mined_0_5km + mined_5_10km (DYNAMICS).
+# Past-mining-only models keep it, since they have no ring features.
+HISTORY_FULL = [c for c in HISTORY if c != "mined_within_10km"]
+V3 = HISTORY_FULL + DYNAMICS + RIVER_NET + GEO + INTER
 V4 = V3 + GOLD
 SMALL = ["dist_nearest_mining_km"] + GOLD
 

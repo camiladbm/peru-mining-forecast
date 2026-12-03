@@ -8,9 +8,9 @@ frontier test cases than a single split. Uncertainty comes from a bootstrap over
 distance-only baseline on the same bootstrap draws.
 
 Outputs
-  rolling_results.csv          pooled metrics with 95% intervals (all cells, frontier cells)
-  rolling_results_by_year.csv  per-fold metrics
-Usage: python rolling_eval.py data/peru_mining_grid_panel_v2.csv
+  results/rolling_results_v2_geography.csv  pooled metrics with 95% intervals (all cells, frontier cells)
+  results/rolling_results_v2_by_year.csv     per-fold metrics
+Usage (from the repository root): python experiments/rolling_eval_v2_geography.py data/peru_mining_grid_panel_v2.csv
 """
 import sys
 
@@ -126,8 +126,8 @@ def main(path):
                                 "recall@k": recall_at_k(g, m, k), "positives": int(g.label.sum())})
 
     res = pd.DataFrame(rows)
-    res.to_csv("results/experiments_rolling_results.csv", index=False)
-    pd.DataFrame(by_year).to_csv("results/experiments_rolling_results_by_year.csv", index=False)
+    res.to_csv("results/rolling_results_v2_geography.csv", index=False)
+    pd.DataFrame(by_year).to_csv("results/rolling_results_v2_by_year.csv", index=False)
     pd.set_option("display.width", 220, "display.max_columns", 20)
     print(res.round(3).to_string(index=False))
 

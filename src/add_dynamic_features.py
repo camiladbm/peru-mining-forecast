@@ -9,14 +9,18 @@ River network (HydroRIVERS reaches with mean flow >= 1 m3/s; cell and detections
   river_net_dist_mining_km     distance ALONG RIVERS from the cell's reach to the nearest reach with mining (<= t)
   dist_downstream_of_mining_km along-flow distance if the cell lies DOWNSTREAM of mining (999 if none within 500 km)
   dist_upstream_of_mining_km   along-flow distance if the cell lies UPSTREAM of mining (999 if none)
-  river_net_dist_recent_km     same as the first, but only mining that started in t-1 or t
+  river_net_dist_recent_km     same as the first, but only mining that started in t
   cell_to_reach_km             straight-line distance from cell center to its reach
 Mining dynamics (straight-line)
-  dist_recent_mining_km        distance to mining with onset in t-1 or t
+  dist_recent_mining_km        distance to mining with onset in t (new this year)
   mined_0_5km, mined_5_10km, mined_10_20km   detections up to t in distance rings
   new_within_10km_lag1         new detections within 10 km in t-1
   growth_20km_2yr              change in detections within 20 km from t-2 to t
+
+Basin-wide variant:  python src/add_dynamic_features.py --region basin
 """
+import argparse
+
 import geopandas as gpd
 import numpy as np
 import pandas as pd
@@ -25,6 +29,8 @@ from scipy.sparse import csr_matrix
 from scipy.sparse.csgraph import dijkstra
 from scipy.spatial import cKDTree
 from shapely import get_coordinates
+
+import panel_io
 
 CRS_M = "ESRI:102033"
 BBOX = (-81.5, -18.5, -68.5, 0.1)
@@ -37,20 +43,11 @@ def parse_year(v):
     return 2000 + int(s[2:]) if s.startswith("Q") else int(s[:4])
 
 
-def main():
-    p = pd.read_csv("data/peru_mining_grid_panel_v2.csv")
-    cells = p.drop_duplicates("cell_id")[["cell_id", "lon", "lat"]].sort_values("cell_id").reset_index(drop=True)
-    tf = Transformer.from_crs("EPSG:4326", CRS_M, always_xy=True)
-    cxy = np.column_stack(tf.transform(cells.lon.values, cells.lat.values))
-
-    det = gpd.read_parquet("data/raw/amw.parquet")
-    det["year"] = det.onset.map(parse_year)
-    det = det[(det.status == "confirmed") | (det.year == 2025)].to_crs(CRS_M)
-    dpts = det.geometry.representative_point()
-    dxy, dyr = np.column_stack([dpts.x, dpts.y]), det.year.values
-
+def dynamic_features(cell_ids, cxy, dxy, dyr, years, bbox):
+    """River-network and dynamics features for cells (projected centers cxy) from detection points
+    dxy with onset years dyr, for each feature year in years. Also used by history_eval.py."""
     # ---- River graph --------------------------------------------------------------
-    rv = gpd.read_file("data/raw/ext/HydroRIVERS_v10_sa_shp/HydroRIVERS_v10_sa.shp", bbox=BBOX)
+    rv = gpd.read_file("data/raw/ext/HydroRIVERS_v10_sa_shp/HydroRIVERS_v10_sa.shp", bbox=bbox)
     rv = rv[rv.DIS_AV_CMS >= 1].reset_index(drop=True).to_crs(CRS_M)
     n = len(rv)
     pos = pd.Series(np.arange(n), index=rv.HYRIV_ID.values)
@@ -80,16 +77,16 @@ def main():
     def net_dist(G, mask, directed=True):
         srcs = np.unique(d_reach[mask & near])
         if len(srcs) == 0:
-            return np.full(len(cells), FAR)
+            return np.full(len(cxy), FAR)
         d = dijkstra(G, directed=directed, indices=srcs, min_only=True, limit=LIMIT_KM)
         out = d[c_reach]
         return np.where(np.isfinite(out), out, FAR)
 
     tree_all = {}
     rows = []
-    for t in sorted(p.year.unique()):
-        upto, recent = dyr <= t, (dyr >= t - 1) & (dyr <= t)
-        f = pd.DataFrame({"cell_id": cells.cell_id, "year": t})
+    for t in years:
+        upto, recent = dyr <= t, dyr == t
+        f = pd.DataFrame({"cell_id": cell_ids, "year": t})
         f["river_net_dist_mining_km"] = np.minimum(net_dist(G_und, upto, directed=False) + c_off / 1000, FAR)
         # cell downstream of mining = reachable from mining following the flow
         f["dist_downstream_of_mining_km"] = net_dist(G_down, upto)
@@ -108,17 +105,40 @@ def main():
         prev2 = dyr <= t - 2
         f["growth_20km_2yr"] = r20 - cKDTree(dxy[prev2]).query_ball_point(cxy, 20000, return_length=True)
         rows.append(f)
-        print(f"t={t} done")
+        print(f"t={t} done", flush=True)
 
     feats = pd.concat(rows)
+    return feats
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--region", choices=["peru", "basin"], default="peru")
+    region = ap.parse_args().region
+    src, out_path = panel_io.PATHS[region]["v2"], panel_io.PATHS[region]["v3"]
+
+    p = panel_io.read(src)
+    cells = p.drop_duplicates("cell_id")[["cell_id", "lon", "lat"]].sort_values("cell_id").reset_index(drop=True)
+    bbox = BBOX if region == "peru" else (cells.lon.min() - 1, cells.lat.min() - 1,
+                                          cells.lon.max() + 1, cells.lat.max() + 1)
+    tf = Transformer.from_crs("EPSG:4326", CRS_M, always_xy=True)
+    cxy = np.column_stack(tf.transform(cells.lon.values, cells.lat.values))
+
+    det = gpd.read_parquet("data/raw/amw.parquet")
+    det["year"] = det.onset.map(parse_year)
+    det = det[(det.status == "confirmed") | (det.year == 2025)].to_crs(CRS_M)
+    dpts = det.geometry.representative_point()
+    dxy, dyr = np.column_stack([dpts.x, dpts.y]), det.year.values
+
+    feats = dynamic_features(cells.cell_id.values, cxy, dxy, dyr, sorted(p.year.unique()), bbox)
     # Onset 2018 means "already mined by 2018" (the starting stock), not new in 2018,
-    # so "recent" and "lagged new" features are undefined for t = 2019.
+    # so features that need new mining in t-1 are undefined for t = 2019. The "recent" distances
+    # use year t only (tested against t-1 and t: same accuracy) and are defined for every year.
     first = feats.year == 2019
-    feats.loc[first, ["river_net_dist_recent_km", "dist_recent_mining_km",
-                      "new_within_10km_lag1", "growth_20km_2yr"]] = np.nan
+    feats.loc[first, ["new_within_10km_lag1", "growth_20km_2yr"]] = np.nan
     out = p.merge(feats, on=["cell_id", "year"], how="left")
-    out.to_csv("data/peru_mining_grid_panel_v3.csv", index=False)
-    print("saved data/peru_mining_grid_panel_v3.csv", out.shape)
+    panel_io.write(out, out_path)
+    print(f"saved {out_path}", out.shape)
     print(feats.drop(columns=["cell_id"]).describe().T.round(2))
 
 

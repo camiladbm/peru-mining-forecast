@@ -12,6 +12,7 @@ Sources
   SERNANP protected areas and buffer zones (geoservicios.sernanp.gob.pe)
   INEI district poverty map 2018 (github.com/calderonsamuel/perupobreza2018)
   INGEMMET geology: gold occurrences, metallogenic belts, Quaternary units (geocatminnube.ingemmet.gob.pe)
+  Natural Earth 1:10m country borders v5.1.2 (basin-wide run only)
 
 Total download: roughly 0.5 GB. Files already present are skipped.
 """
@@ -33,6 +34,8 @@ FILES = {
         "https://raw.githubusercontent.com/juaneladio/peru-geojson/master/peru_distrital_simple.geojson",
     f"{RAW}/gold_monthly.csv":
         "https://raw.githubusercontent.com/datasets/gold-prices/main/data/monthly.csv",
+    f"{RAW}/ne_10m_admin_0_countries.geojson":  # country borders for the basin-wide run (public domain)
+        "https://raw.githubusercontent.com/nvkelso/natural-earth-vector/v5.1.2/geojson/ne_10m_admin_0_countries.geojson",
     f"{EXT}/hydrorivers_sa.zip":
         "https://data.hydrosheds.org/file/HydroRIVERS/HydroRIVERS_v10_sa_shp.zip",
     f"{EXT}/pobreza2018.rda":

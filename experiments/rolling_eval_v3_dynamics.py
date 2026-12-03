@@ -128,7 +128,7 @@ def main(path):
                          "P(PR-AUC > distance)": (b[:, 0] > base[:, 0]).mean(),
                          "P(recall > distance)": (b[:, 1] > base[:, 1]).mean(), "k": k})
     res = pd.DataFrame(rows)
-    res.to_csv("results/experiments_rolling_results_v3.csv", index=False)
+    res.to_csv("results/rolling_results_v3_dynamics.csv", index=False)
     pd.set_option("display.width", 230, "display.max_columns", 20)
     print(res.round(3).to_string(index=False))
 

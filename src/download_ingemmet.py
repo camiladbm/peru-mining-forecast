@@ -33,10 +33,11 @@ def get(url, params, tries=4):
     raise RuntimeError(q)
 
 
-def download(layer, fname, where="1=1", fields="*", bbox=False, offset=None, page=1000):
-    url = f"{H}/{layer}/query"
+def download(layer, fname, where="1=1", fields="*", bbox=False, offset=None, page=1000, host=H,
+             order="objectid"):
+    url = f"{host}/{layer}/query"
     base = {"where": where, "outFields": fields, "outSR": 4326, "f": "geojson",
-            "resultRecordCount": page, "orderByFields": "objectid"}
+            "resultRecordCount": page, "orderByFields": order}
     if bbox:
         base.update({"geometry": BBOX, "geometryType": "esriGeometryEnvelope", "inSR": 4326,
                      "spatialRel": "esriSpatialRelIntersects"})

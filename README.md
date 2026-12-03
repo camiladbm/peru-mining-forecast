@@ -7,6 +7,8 @@ This repository builds a 5 km grid over the Peruvian Amazon (38,493 cells, 2019�
 joins seven public data sources, and evaluates simple rules and machine-learning models with a
 leakage-safe rolling evaluation on future years.
 
+A separate Amazon-wide model built with the same pipeline is described in [BASIN.md](BASIN.md).
+
 ## Main findings
 
 1. **New mining spreads outward from existing mining.** 90% of the mining that appears in never-mined
@@ -36,14 +38,14 @@ leakage-safe rolling evaluation on future years.
 | --- | --- | --- |
 | Baseline: distance to nearest mining | 0.817 (0.788–0.850) | **0.166** (0.130–0.247) |
 | Logistic regression, past-mining features | **0.884** (0.862–0.906) | 0.146 |
-| XGBoost (monotone), all features incl. gold | **0.884** (0.863–0.906) | 0.145 |
+| XGBoost (monotone), all features incl. gold | **0.882** (0.861–0.906) | 0.138 |
 
 | Inside the 10 km ring (4,527 cell-years, 26% positive) | PR-AUC (95% CI) | ROC-AUC | Gain vs persistence (95% CI) |
 | --- | --- | --- | --- |
 | Distance | 0.824 (0.788–0.854) | 0.934 | −0.054 (−0.076 to −0.033) |
 | Persistence (last year's new patches) + distance | 0.878 (0.853–0.900) | 0.923 | — |
-| Logistic regression, ring-trained | **0.901** (0.878–0.920) | 0.945 | +0.024 (+0.017 to +0.031) |
-| XGBoost (monotone), ring-trained | **0.901** (0.879–0.921) | 0.946 | +0.024 (+0.017 to +0.031) |
+| Logistic regression, ring-trained | **0.901** (0.877–0.919) | 0.946 | +0.024 (+0.017 to +0.031) |
+| XGBoost (monotone), ring-trained | **0.902** (0.878–0.921) | 0.946 | +0.024 (+0.017 to +0.031) |
 
 The gain is a paired bootstrap difference over cells (both rankings scored on the same resampled cells).
 
@@ -82,6 +84,8 @@ src/
   rolling_eval.py           step 6: final rolling evaluation (shared model and feature definitions)
   expansion_eval.py         step 7: expansion-volume and big-expansion targets
   ring_eval.py              step 8: two-stage ring analysis
+  panel_io.py               helper: panel file paths per region, CSV/Parquet reading and writing
+  basin_*.py, add_forest_loss.py, add_quick_features.py   Amazon-wide model (separate study, see BASIN.md)
 experiments/                earlier stages kept for transparency
   build_district_dataset.py       first attempt at district level (abandoned: too few positives)
   single_split_eval.py            first train/test split (train 2019-2022)

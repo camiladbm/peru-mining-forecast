@@ -9,7 +9,7 @@ Design
   - Metrics on all cells and on frontier cells (no mining yet): ROC-AUC, PR-AUC,
     recall and precision in the top 500 cells (about 1.3% of the area, a patrol budget).
 
-Usage: python train_models.py data/peru_mining_grid_panel.csv
+Usage (from the repository root): python experiments/single_split_eval.py data/peru_mining_grid_panel_v2.csv
 """
 import sys
 
@@ -87,7 +87,7 @@ def main(path):
     res = pd.DataFrame(rows)
     pd.set_option("display.width", 200, "display.max_columns", 20)
     print(res.round(3).to_string(index=False))
-    res.to_csv("results/experiments_model_results_v2.csv", index=False)
+    res.to_csv("results/single_split_results.csv", index=False)
 
     # Interpretation
     coefs = pd.Series(lr[-1].coef_[0], index=FEATURES).sort_values()
